@@ -1,121 +1,134 @@
 import flet as ft
-import json
-import os
 from pathlib import Path
+from core.config import AppConfig
+from core.file_manager import FileManager
+from ui.layout import create_main_layout
 
 
-# from core.config import AppConfig
-# from core.file_manager import FileManager
-# from core.database import DatabaseManager
-# from ui.layout import create_main_layout
-# from ui.pages.home_page import HomePage
-# from ui.pages.projects_page import ProjectsPage
-# from ui.pages.drumkits_page import DrumKitsPage
-# from ui.pages.plugins_page import PluginsPage
-
-
-class MusicProjectManagerApp:
+class StudioManager:
     def __init__(self, page: ft.Page):
         self.page = page
-        # self.config = AppConfig()
-        # self.file_manager = FileManager()
-        # self.db = DatabaseManager()
+        self.config = AppConfig()
+        self.file_manager = FileManager()
 
-        # Инициализация данных при первом запуске
-        self._initialize_app()
-
-        # Страницы приложения
-        # self.pages = {
-        #     "home": HomePage(self),
-        #     "projects": ProjectsPage(self),
-        #     "drumkits": DrumKitsPage(self),
-        #     "plugins": PluginsPage(self)
-        # }
-
-        # Текущая активная страница
-        self.current_page = "home"
-
-    def _initialize_app(self):
-        """Инициализация приложения при первом запуске"""
-        if not self.config.is_configured():
-            self._show_setup_dialog()
+        if self.config.is_configured():
+            # Если уже настроено — сразу показываем основное приложение
+            self._show_main_app()
         else:
-            # Загружаем конфигурацию
-            self.config.load_config()
-            # Инициализируем файловую структуру
-            self.file_manager.setup_directories(self.config.get_paths())
-            # Инициализируем базу данных
-            self.db.initialize_database()
+            # Если первый запуск — показываем диалог настройки
+            self._show_setup_dialog()
 
     def _show_setup_dialog(self):
-        """Показываем диалог настройки при первом запуске"""
+        """Показывает диалог настройки при первом запуске"""
+        # Заготовленные пути по умолчанию
+        default_projects = str(self.config.root_path / "projects")
+        default_drumkits = str(self.config.root_path / "drum_kits")
+        default_plugins = str(self.config.root_path / "plugins")
 
-        def on_setup_complete(e):
-            # Сохраняем пути и инициализируем структуру
-            self.config.save_paths({
-                "projects": projects_path.value,
-                "drumkits": drumkits_path.value,
-                "plugins": plugins_path.value
-            })
-            self.file_manager.setup_directories(self.config.get_paths())
-            self.db.initialize_database()
-            setup_dialog.open = False
-            self.page.update()
-
-        projects_path = ft.TextField(
+        # Поля ввода для путей
+        self.projects_field = ft.TextField(
             label="Папка проектов",
-            value=str(Path.home() / "MusicProjects")
+            value=default_projects,
+            expand=True
         )
-        drumkits_path = ft.TextField(
+        self.drumkits_field = ft.TextField(
             label="Папка драм-китов",
-            value=str(Path.home() / "DrumKits")
+            value=default_drumkits,
+            expand=True
         )
-        plugins_path = ft.TextField(
+        self.plugins_field = ft.TextField(
             label="Папка плагинов",
-            value=str(Path.home() / "AudioPlugins")
+            value=default_plugins,
+            expand=True
         )
 
+        # Обработчик нажатия кнопки «Готово»
+        def on_setup_complete(e):
+            # Сохраняем выбранные пути
+
+            if not self.projects_field.value or not self.drumkits_field.value or not self.plugins_field.value:
+                error_dialog = ft.AlertDialog(
+                    title=ft.Text("Ошибка инициализации"),
+                    content=ft.Text("Поля не могут быть пустыми. Пожалуйста, укажите хотя бы один путь."),
+                    actions=[
+                        ft.TextButton("OK", on_click=lambda e: close_error_dialog(e, error_dialog))
+                    ],
+                    open=True,
+                )
+                self.page.overlay.append(error_dialog)
+                self.page.update()
+                return
+
+            paths = {
+                "projects": self.projects_field.value,
+                "drumkits": self.drumkits_field.value,
+                "plugins": self.plugins_field.value
+            }
+            self.config.save_paths(paths)
+
+            # Создаём папки
+            self.file_manager.setup_directories(paths)
+
+            # Закрываем диалог и показываем основное приложение
+            setup_dialog.open = False
+            self._show_main_app()
+            self.page.update()  # Обязательно обновляем страницу
+
+        # Диалог настройки
         setup_dialog = ft.AlertDialog(
             title=ft.Text("Настройка приложения"),
             content=ft.Column([
-                projects_path,
-                drumkits_path,
-                plugins_path
-            ]),
+                ft.Row([
+                    ft.Text("Для начала укажите пути для хранения данных:"),
+                ], alignment=ft.MainAxisAlignment.CENTER),
+                ft.Divider(),
+                ft.Column([
+                    ft.Row([self.projects_field]),
+                    ft.Row([self.drumkits_field]),
+                    ft.Row([self.plugins_field]),
+                ]),
+            ], spacing=10),
             actions=[
-                ft.TextButton("Готово", on_click=on_setup_complete)
+                ft.TextButton("Готово", on_click=on_setup_complete),
             ]
         )
 
-        self.page.dialog = setup_dialog
-        self.page.open(setup_dialog)
+        # Добавляем диалог в overlay и открываем его (исправленная логика)
+        self.page.overlay.append(setup_dialog)
+        setup_dialog.open = True
+        self.page.update()
 
-    def navigate_to(self, page_name: str):
-        """Навигация между страницами"""
-        if page_name in self.pages:
-            self.current_page = page_name
-            self._update_main_view()
+        def close_error_dialog(e, dialog):
+            """Закрывает диалог с ошибкой"""
+            dialog.open = False
+            self.page.update()
 
-    def _update_main_view(self):
-        """Обновляет основной вид с текущей страницей"""
-        current_page_content = self.pages[self.current_page].get_content()
-        # main_layout = create_main_layout(
-        #     self.page,
-        #     current_page_content,
-        #     self.navigate_to
-        # )
+    def _on_setup_complete(self, e):
+        """Обработчик нажатия кнопки «Готово»"""
+        # Сохраняем выбранные пути
+        paths = {
+            "projects": self.projects_field.value,
+            "drumkits": self.drumkits_field.value,
+            "plugins": self.plugins_field.value
+        }
+        self.config.save_paths(paths)
+
+        # Создаём папки
+        self.file_manager.setup_directories(paths)
+
+        # Закрываем диалог и показываем основное приложение
+        self.page.dialog.open = False
+        self._show_main_app()
+
+    def _show_main_app(self):
+        """Показывает основное приложение после настройки"""
+        # Загружаем конфигурацию
+        self.config.load_config()
+
+        # Здесь можно добавить инициализацию других компонентов
+        # (БД, загрузка проектов и т. д.)
+
+        # Показываем основной интерфейс
+        main_layout = create_main_layout(self.page)
         self.page.clean()
-        # self.page.add(main_layout)
-
-    def get_main_view(self):
-        """Возвращает основной вид приложения"""
-        # return create_main_layout(
-        #     self.page,
-        #     self.pages[self.current_page].get_content(),
-        #     self.navigate_to
-        # )
-        ...
-
-    def refresh_current_page(self):
-        """Обновляет текущую страницу"""
-        self._update_main_view()
+        self.page.add(main_layout)
