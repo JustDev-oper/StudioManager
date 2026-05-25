@@ -1,6 +1,8 @@
 import flet as ft
 from core.config import AppConfig
 from core.file_manager import FileManager
+from ui.drumkits_ui import DrumkitsUI
+from ui.projects_ui import ProjectsUI
 
 
 class LayoutManager:
@@ -10,6 +12,7 @@ class LayoutManager:
         self.config = AppConfig()
         self.file_manager = FileManager()
         self.config.load_config()
+        self._current_page = None
 
     def create_main_layout(self, page: ft.Page) -> ft.Row:
         """Создаёт основную разметку интерфейса приложения"""
@@ -81,6 +84,7 @@ class LayoutManager:
 
     def _handle_navigation(self, e: ft.ControlEvent, page: ft.Page):
         """Обрабатывает выбор пункта меню и обновляет контент"""
+        self._current_page = page  # Сохраняем текущую страницу для использования в других методах
         index = e.control.selected_index
         content_area = page.controls[0].controls[2]
         content_area.content.controls.clear()
@@ -108,19 +112,13 @@ class LayoutManager:
 
     def _create_projects_page(self) -> list:
         """Содержимое страницы проектов"""
-        return [
-            ft.Text("Управление проектами", size=20, weight=ft.FontWeight.BOLD),
-            ft.Divider(),
-            ft.Text("Список всех музыкальных проектов с тегами и жанрами.")
-        ]
+        projects_ui = ProjectsUI(self._current_page)
+        return [projects_ui.create_page()]
 
     def _create_drumkits_page(self) -> list:
         """Содержимое страницы драм-китов"""
-        return [
-            ft.Text("Библиотека драм-китов", size=20, weight=ft.FontWeight.BOLD),
-            ft.Divider(),
-            ft.Text("Все ваши драм-киты в одном месте. Импорт из ZIP.")
-        ]
+        drumkits_ui = DrumkitsUI(self._current_page)
+        return [drumkits_ui.create_page()]
 
     def _create_plugins_page(self) -> list:
         """Содержимое страницы плагинов"""
