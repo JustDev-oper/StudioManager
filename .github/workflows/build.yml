@@ -41,7 +41,6 @@ jobs:
 
       - name: Remove problematic frameworks
         run: |
-          # Удаляем проблемные фреймворки которые вызывают ошибки подписи
           rm -rf "dist/StudioManager.app/Contents/Frameworks/objective_c.framework" 2>/dev/null || true
           rm -rf "dist/StudioManager.app/Contents/Frameworks/libswift_Concurrency.dylib" 2>/dev/null || true
 
@@ -106,41 +105,7 @@ jobs:
           path: dist/StudioManager
           retention-days: 30
 
-  build-linux:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: [ '3.11' ]
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
-
-      - name: Build Linux application
-        run: |
-          pyinstaller --onedir --windowed --name StudioManager \
-            --hidden-import=flet \
-            src/main.py
-
-      - name: Upload Linux artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: StudioManager-Linux
-          path: dist/StudioManager
-          retention-days: 30
-
   release:
-    needs: [ build-macos, build-windows, build-linux ]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
 
@@ -149,6 +114,7 @@ jobs:
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4
+        continue-on-error: true
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
@@ -156,6 +122,7 @@ jobs:
           files: |
             StudioManager-macOS/**/*
             StudioManager-Windows/**/*
-            StudioManager-Linux/**/*
+            StudioManager-macOS-DMG/**/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
