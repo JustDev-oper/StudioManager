@@ -30,12 +30,23 @@ jobs:
           pip install pyinstaller
 
       - name: Build macOS application
+        env:
+          PYINSTALLER_WINDOWS_ESCAPE_SPACE: 1
         run: |
           pyinstaller --onedir --windowed --name StudioManager \
-            --hidden-import=flet --codesign-identity=- \
+            --hidden-import=flet \
+            --codesign-identity=- \
+            --no-strip \
             src/main.py
 
+      - name: Remove problematic frameworks
+        run: |
+          # Удаляем проблемные фреймворки которые вызывают ошибки подписи
+          rm -rf "dist/StudioManager.app/Contents/Frameworks/objective_c.framework" 2>/dev/null || true
+          rm -rf "dist/StudioManager.app/Contents/Frameworks/libswift_Concurrency.dylib" 2>/dev/null || true
+
       - name: Create DMG (optional)
+        continue-on-error: true
         run: |
           brew install create-dmg
           create-dmg \
@@ -60,6 +71,7 @@ jobs:
           name: StudioManager-macOS-DMG
           path: dist/StudioManager.dmg
           retention-days: 30
+        continue-on-error: true
 
   build-windows:
     runs-on: windows-latest
