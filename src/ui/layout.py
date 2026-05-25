@@ -1,4 +1,9 @@
 import flet as ft
+from core.config import AppConfig
+from core.file_manager import FileManager
+
+config = AppConfig()
+file_manager = FileManager()
 
 
 def create_main_layout(page: ft.Page):
@@ -44,7 +49,8 @@ def create_main_layout(page: ft.Page):
     content_area = ft.Container(
         content=ft.Column(
             controls=[
-                ft.Text("Добро пожаловать в StudioManager!", size=24, weight=ft.FontWeight.BOLD),
+                ft.Text("Добро пожаловать в StudioManager!", size=24,
+                        weight=ft.FontWeight.BOLD),
                 ft.Divider(),
                 ft.Text(
                     "Выберите раздел в меню слева для начала работы.",
@@ -75,7 +81,7 @@ def create_main_layout(page: ft.Page):
 def _handle_navigation(e: ft.ControlEvent, page: ft.Page):
     """Обрабатывает выбор пункта меню и обновляет контент"""
     index = e.control.selected_index
-    content_area = page.controls[0].controls[2]  # Ссылка на область контента
+    content_area = page.controls[0].controls[2]
     content_area.content.controls.clear()
 
     if index == 0:  # Главная
@@ -104,10 +110,72 @@ def _handle_navigation(e: ft.ControlEvent, page: ft.Page):
         ]
 
     elif index == 4:
+
+        def save_paths(e):
+            if not projects_field.value or not drumkits_field.value or not plugins_field.value:
+                error_dialog = ft.AlertDialog(
+                    title=ft.Text("Ошибка инициализации"),
+                    content=ft.Text(
+                        "Поля не могут быть пустыми. Пожалуйста, укажите хотя бы один путь."),
+                    actions=[
+                        ft.TextButton("OK", on_click=lambda e: close_error_dialog(e,
+                                                                                  error_dialog))
+                    ],
+                    open=True,
+                )
+                page.overlay.append(error_dialog)
+                page.update()
+                return
+
+            paths = {
+                "projects": projects_field.value,
+                "drumkits": drumkits_field.value,
+                "plugins": plugins_field.value
+            }
+            config.save_paths(paths)
+
+            # Создаём папки
+            file_manager.setup_directories(paths)
+
+            # Закрываем диалог и показываем основное приложение
+
+            page.update()
+
+        def close_error_dialog(e, dialog):
+            """Закрывает диалог с ошибкой"""
+            dialog.open = False
+            page.update()
+
+        default_projects = str(config.root_path / "projects")
+        default_drumkits = str(config.root_path / "drum_kits")
+        default_plugins = str(config.root_path / "plugins")
+
+        projects_field = ft.TextField(
+            label="Папка проектов",
+            value=default_projects,
+            expand=True
+        )
+        drumkits_field = ft.TextField(
+            label="Папка драм-китов",
+            value=default_drumkits,
+            expand=True
+        )
+        plugins_field = ft.TextField(
+            label="Папка плагинов",
+            value=default_plugins,
+            expand=True
+        )
+
         content_area.content.controls = [
             ft.Text("Настройки приложения", size=20, weight=ft.FontWeight.BOLD),
             ft.Divider(),
-            ft.Text("Здесь будут настройки приложения, включая пути к папкам")
+            ft.Text("Пути"),
+            ft.Column([
+                ft.Row([projects_field]),
+                ft.Row([drumkits_field]),
+                ft.Row([plugins_field]),
+            ]),
+            ft.TextButton("Сохранить", on_click=save_paths)
         ]
 
     page.update()
