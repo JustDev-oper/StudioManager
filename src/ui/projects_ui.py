@@ -471,12 +471,16 @@ class ProjectsUI:
 
     def _on_refresh(self, e):
         """Обработчик обновления списка"""
+        added_projects = self.project_manager.sync_projects_from_folder()
         self._update_tags_list()
         self._update_projects_list(
             tag_filter=self.selected_tag_filter,
             search_query=self.search_field.value if self.search_field else ""
         )
         self.page.update()
+
+        if added_projects > 0:
+            self._show_success_dialog("Обновление завершено", f"Добавлено новых проектов: {added_projects}")
 
     def _close_dialog(self, dialog: ft.AlertDialog):
         """Закрывает диалог"""
