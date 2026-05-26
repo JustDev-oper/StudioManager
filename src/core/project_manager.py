@@ -141,6 +141,34 @@ class ProjectManager:
         """Обновляет параметры тега"""
         return self.db.update_tag(tag_id, name, color)
 
+    def sync_projects_from_folder(self) -> int:
+        """Сканирует папку проектов и добавляет в БД отсутствующие .flp файлы."""
+        self.projects_path.mkdir(parents=True, exist_ok=True)
+
+        existing_projects = self.db.get_all_projects(sort_by="name", order="ASC")
+        existing_paths = {Path(project["path"]).resolve() for project in existing_projects}
+        existing_names = {project["name"] for project in existing_projects}
+
+        added_count = 0
+        for flp_file in self.projects_path.glob("*.flp"):
+            resolved_path = flp_file.resolve()
+            if resolved_path in existing_paths:
+                continue
+
+            base_name = flp_file.stem
+            project_name = base_name
+            counter = 1
+            while project_name in existing_names:
+                project_name = f"{base_name}_{counter}"
+                counter += 1
+
+            self.db.add_project(project_name, str(flp_file), "")
+            existing_paths.add(resolved_path)
+            existing_names.add(project_name)
+            added_count += 1
+
+        return added_count
+
     def search_projects(self, query: str) -> List[Dict]:
         """
         Ищет проекты по названию или описанию
